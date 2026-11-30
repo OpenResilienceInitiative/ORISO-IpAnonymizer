@@ -32,7 +32,7 @@ runs:
   - name: Docker metadata
     id: meta
     if: ${{ inputs.push_to_ghcr == 'true' && inputs.release_tag == '' }}
-    uses: docker/metadata-action@v5
+    uses: docker/metadata-action@v6
     with:
       images: ${{ env.REGISTRY }}/${{ env.ORG }}/${{ env.IMAGE_NAME }}
       tags: |
