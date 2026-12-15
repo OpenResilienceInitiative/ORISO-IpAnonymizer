@@ -3,16 +3,23 @@
 Caritas promises users of ORISO anonymity. This service makes sure no ORISO
 backend ever sees a real client IP address.
 
-ingress-nginx calls it as an `auth-request` before forwarding every request
-(`global-auth-url`). It maps the client to a random, session-scoped UUID and
-returns it as `X-Anon-Id`; nginx then replaces `X-Real-IP` and `X-Forwarded-For`
-with that UUID. The signed cookie carries a random session token and a fixed
-30-minute expiry. Replicas derive the same ID from the token and a shared key.
-The service stores no session map and logs no IP addresses.
+The ingress calls it as an auth request before forwarding every request. It
+maps the client to a random, session-scoped UUID and returns that UUID as
+`X-Anon-Id`, `X-Real-IP` and `X-Forwarded-For`:
+
+- **ingress-nginx** (`global-auth-url`) reads `X-Anon-Id` and replaces
+  `X-Real-IP` and `X-Forwarded-For` with it through its proxy headers.
+- **Traefik** (`forwardAuth`) copies `X-Real-IP` and `X-Forwarded-For` from the
+  response onto the upstream request via `authResponseHeaders`, and passes the
+  session cookie on via `addAuthCookiesToResponse`.
+
+The signed cookie carries a random session token and a fixed 30-minute expiry.
+Replicas derive the same ID from the token and a shared key. The service stores
+no session map, never echoes the client IP and logs no IP addresses.
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /auth` | auth-request target: returns `200` with `X-Anon-Id`, sets the `anon-session` cookie (`HttpOnly; Secure; SameSite=Strict`) on a new session |
+| `GET /auth` | auth-request target: returns `200` with the UUID in `X-Anon-Id`, `X-Real-IP` and `X-Forwarded-For`, sets the `anon-session` cookie (`HttpOnly; Secure; SameSite=Strict`) on a new session |
 | `GET /healthz` | liveness/readiness probe |
 
 Listens on `:8080`. Standard library only, no dependencies.
