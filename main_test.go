@@ -56,6 +56,34 @@ func TestNewSessionReturnsIndependentIDsAndSecureCookies(t *testing.T) {
 	}
 }
 
+func TestAuthReturnsTheAnonymousIDAsClientIPHeaders(t *testing.T) {
+	handler := newHandler(sessionKey{1}, time.Now)
+	request := httptest.NewRequest(http.MethodGet, "/auth", nil)
+	request.Header.Set("X-Real-IP", "203.0.113.7")
+	request.Header.Set("X-Forwarded-For", "203.0.113.7")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	response := recorder.Result()
+	defer response.Body.Close()
+	id := response.Header.Get("X-Anon-Id")
+	if !anonymizerID.MatchString(id) {
+		t.Fatal("/auth must return a UUID-shaped anonymous identifier")
+	}
+	for _, name := range []string{"X-Real-IP", "X-Forwarded-For"} {
+		values := response.Header.Values(name)
+		if len(values) != 1 || values[0] != id {
+			t.Fatalf("%s must carry exactly the anonymous identifier for Traefik forwardAuth", name)
+		}
+	}
+	for name, values := range response.Header {
+		for _, value := range values {
+			if value == "203.0.113.7" {
+				t.Fatalf("/auth must never echo the client IP, found it in %s", name)
+			}
+		}
+	}
+}
+
 func TestSessionWorksOnIndependentReplicasAndAfterRestart(t *testing.T) {
 	key := sessionKey{1}
 	first := newHandler(key, time.Now)
