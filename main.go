@@ -105,7 +105,13 @@ func newHandler(key sessionKey, clock func() time.Time) http.Handler {
 		if payload == nil {
 			payload = key.newCookie(w, now)
 		}
-		w.Header().Set("X-Anon-Id", key.anonymousID(payload[cookieNonceOffset:]))
+		id := key.anonymousID(payload[cookieNonceOffset:])
+		w.Header().Set("X-Anon-Id", id)
+		// Traefik forwardAuth copies authResponseHeaders verbatim onto the
+		// upstream request, so the replacement client-IP headers are returned
+		// ready to use. ingress-nginx keeps reading X-Anon-Id only.
+		w.Header().Set("X-Real-IP", id)
+		w.Header().Set("X-Forwarded-For", id)
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
